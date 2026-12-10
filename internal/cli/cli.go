@@ -46,7 +46,10 @@ Flags for inspect:
   --algs LIST          comma-separated algorithms, or "all" (default: ` + "%s" + `)
                        supported: %s
   --cookie-name NAME   cookie name used for the cookie limits (default: session)
-  --json               print machine-readable JSON
+  -v, --verbose        show the full report: signature bytes, measured sizes,
+                       limits with sources, and algorithm notes
+  --json               print machine-readable JSON (always complete; -v has no
+                       effect on it)
   --fail-on LIST       exit 1 if any chosen algorithm exceeds one of these limits
                        (comma-separated or repeated; "any" for all)
                        limits: %s
@@ -93,6 +96,7 @@ type options struct {
 	sample     bool
 	payload    string
 	asJSON     bool
+	verbose    bool
 	cookieName string
 	algs       listFlag
 	failOn     listFlag
@@ -106,6 +110,8 @@ func parseFlags(args []string, stderr io.Writer) (*options, error) {
 	fs.BoolVar(&o.sample, "sample", false, "")
 	fs.StringVar(&o.payload, "payload", "", "")
 	fs.BoolVar(&o.asJSON, "json", false, "")
+	fs.BoolVar(&o.verbose, "verbose", false, "")
+	fs.BoolVar(&o.verbose, "v", false, "")
 	fs.StringVar(&o.cookieName, "cookie-name", "session", "")
 	fs.Var(&o.algs, "algs", "")
 	fs.Var(&o.failOn, "fail-on", "")
@@ -179,8 +185,10 @@ func inspect(args []string, stdin io.Reader, stdout, stderr io.Writer, version s
 
 	if o.asJSON {
 		err = writeJSON(stdout, rep)
+	} else if o.verbose {
+		err = writeVerbose(stdout, rep)
 	} else {
-		err = writeText(stdout, rep)
+		err = writeConcise(stdout, rep)
 	}
 	if err != nil {
 		return fail("writing output: %v", err)

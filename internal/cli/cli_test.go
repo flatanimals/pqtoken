@@ -184,6 +184,12 @@ func TestRealTokenViaStdinArgAndNoLeaks(t *testing.T) {
 	for label, do := range map[string]func() (int, string, string){
 		"stdin": func() (int, string, string) { return run(t, token+"\n", "inspect", "-", "--algs", "ES256,ML-DSA-44") },
 		"arg":   func() (int, string, string) { return run(t, "", "inspect", token, "--algs", "ES256,ML-DSA-44") },
+		"stdin verbose": func() (int, string, string) {
+			return run(t, token+"\n", "inspect", "-", "-v", "--algs", "ES256,ML-DSA-44")
+		},
+		"arg verbose": func() (int, string, string) {
+			return run(t, "", "inspect", token, "--verbose", "--algs", "ES256,ML-DSA-44")
+		},
 		"json": func() (int, string, string) {
 			return run(t, token, "inspect", "-", "--json", "--algs", "ES256,ML-DSA-44")
 		},
@@ -196,6 +202,10 @@ func TestRealTokenViaStdinArgAndNoLeaks(t *testing.T) {
 			if strings.Contains(out, secret) || strings.Contains(errs, secret) {
 				t.Errorf("%s: output leaks %q", label, secret)
 			}
+		}
+		// Only the verbose report and JSON list claim names.
+		if !strings.Contains(label, "verbose") && label != "json" {
+			continue
 		}
 		for _, claim := range []string{"sub", "email", "name", "groups"} {
 			if !strings.Contains(out, claim) {
@@ -265,7 +275,7 @@ func TestHeaderKeyMaterialWarning(t *testing.T) {
 }
 
 func TestTextOutput(t *testing.T) {
-	code, out, _ := run(t, "", "inspect", "--sample", "--algs", "ES256,ML-DSA-65", "--fail-on", "cookie")
+	code, out, _ := run(t, "", "inspect", "--sample", "-v", "--algs", "ES256,ML-DSA-65", "--fail-on", "cookie")
 	if code != ExitGate {
 		t.Fatalf("exit %d", code)
 	}
