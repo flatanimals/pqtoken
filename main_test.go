@@ -58,7 +58,7 @@ func TestMainProcess(t *testing.T) {
 		wantOut  string
 	}{
 		{"version", 0, "pqtoken dev\n"},
-		{"inspect --sample --algs ES256 --fail-on cookie", 0, "ok 306"},
+		{"inspect --sample --algs ES256 --fail-on cookie -v", 0, "ok 306"},
 	}
 	for _, c := range cases {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestMainProcess$")
