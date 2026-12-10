@@ -35,10 +35,9 @@ func parseObject(raw []byte) (*object, error) {
 		if err != nil {
 			return nil, errors.New("not valid JSON")
 		}
-		key, ok := kt.(string)
-		if !ok {
-			return nil, errors.New("not valid JSON")
-		}
+		// The decoder only yields string object keys; any other key is a
+		// syntax error reported above.
+		key := kt.(string)
 		var v json.RawMessage
 		if err := dec.Decode(&v); err != nil {
 			return nil, errors.New("not valid JSON")
@@ -64,16 +63,15 @@ type Header struct{ obj *object }
 func NewHeader(alg string) *Header {
 	h := &Header{obj: &object{vals: map[string]json.RawMessage{}}}
 	h.obj.keys = []string{"alg", "typ"}
-	h.obj.vals["alg"] = mustMarshal(alg)
-	h.obj.vals["typ"] = mustMarshal("JWT")
+	h.obj.vals["alg"] = marshalString(alg)
+	h.obj.vals["typ"] = marshalString("JWT")
 	return h
 }
 
-func mustMarshal(v any) json.RawMessage {
-	b, err := json.Marshal(v)
-	if err != nil {
-		panic(err)
-	}
+// marshalString encodes a string as a JSON string. Marshalling a string
+// cannot fail.
+func marshalString(s string) json.RawMessage {
+	b, _ := json.Marshal(s)
 	return b
 }
 
@@ -101,23 +99,21 @@ func (h *Header) WithAlg(alg string) []byte {
 		if b.Len() > 1 {
 			b.WriteByte(',')
 		}
-		b.Write(mustMarshal(k))
+		b.Write(marshalString(k))
 		b.WriteByte(':')
 		b.Write(v)
 	}
 	if !h.Has("alg") {
-		write("alg", mustMarshal(alg))
+		write("alg", marshalString(alg))
 	}
 	for _, k := range h.obj.keys {
 		if k == "alg" {
-			write(k, mustMarshal(alg))
+			write(k, marshalString(alg))
 			continue
 		}
+		// Raw values come from the JSON decoder, so they are always valid.
 		var c bytes.Buffer
-		if err := json.Compact(&c, h.obj.vals[k]); err != nil {
-			c.Reset()
-			c.Write(h.obj.vals[k])
-		}
+		_ = json.Compact(&c, h.obj.vals[k])
 		write(k, c.Bytes())
 	}
 	b.WriteByte('}')
@@ -170,10 +166,9 @@ func PayloadFromJSON(raw []byte) ([]byte, []string, error) {
 	if err != nil {
 		return nil, nil, fmt.Errorf("payload: %w", err)
 	}
+	// parseObject already validated the input as exactly one JSON object.
 	var c bytes.Buffer
-	if err := json.Compact(&c, bytes.TrimSpace(raw)); err != nil {
-		return nil, nil, errors.New("payload: not valid JSON")
-	}
+	_ = json.Compact(&c, bytes.TrimSpace(raw))
 	return c.Bytes(), o.keys, nil
 }
 

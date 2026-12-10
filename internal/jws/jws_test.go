@@ -93,3 +93,63 @@ func TestCompactLengthMath(t *testing.T) {
 		t.Errorf("len = %d, want %d", len(tok), want)
 	}
 }
+
+func TestParseObjectErrorPaths(t *testing.T) {
+	cases := []struct {
+		name    string
+		payload string
+		want    string
+	}{
+		{"bad key syntax", `{,}`, "JWT payload: not valid JSON"},
+		{"non-string key", `{1:2}`, "JWT payload: not valid JSON"},
+		{"truncated before value", `{"a":`, "JWT payload: not valid JSON"},
+		{"truncated after value", `{"a":1`, "JWT payload: not valid JSON"},
+		{"mismatched closing bracket", `{]`, "JWT payload: not valid JSON"},
+		{"trailing object", `{}{}`, "JWT payload: trailing data after JSON object"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := Parse(b64(`{"alg":"ES256"}`) + "." + b64(c.payload) + ".sig")
+			if err == nil || err.Error() != c.want {
+				t.Errorf("Parse error = %v, want %q", err, c.want)
+			}
+			_, _, err = PayloadFromJSON([]byte(c.payload))
+			want := "payload: " + strings.TrimPrefix(c.want, "JWT payload: ")
+			if err == nil || err.Error() != want {
+				t.Errorf("PayloadFromJSON error = %v, want %q", err, want)
+			}
+		})
+	}
+}
+
+func TestParseBadPayloadBase64(t *testing.T) {
+	_, err := Parse(b64(`{"alg":"ES256"}`) + ".!!!.sig")
+	if err == nil || err.Error() != "JWT payload is not valid base64url" {
+		t.Errorf("error = %v", err)
+	}
+}
+
+func TestAlgMissingOrNotString(t *testing.T) {
+	for _, h := range []string{`{"typ":"JWT"}`, `{"alg":5}`, `{"alg":null}`, `{"alg":["ES256"]}`} {
+		p, err := Parse(b64(h) + "." + b64(`{}`) + ".sig")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := p.Header.Alg(); got != "" {
+			t.Errorf("%s: Alg = %q, want empty", h, got)
+		}
+	}
+}
+
+func TestDuplicateKeysKeepFirstPositionAndLastValue(t *testing.T) {
+	p, err := Parse(b64(`{"alg":"RS256","kid":"k","alg":"ES256"}`) + "." + b64(`{}`) + ".sig")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(p.Header.Names(), ","); got != "alg,kid" {
+		t.Errorf("names = %s", got)
+	}
+	if got, want := string(p.Header.WithAlg("ML-DSA-44")), `{"alg":"ML-DSA-44","kid":"k"}`; got != want {
+		t.Errorf("WithAlg = %s, want %s", got, want)
+	}
+}
