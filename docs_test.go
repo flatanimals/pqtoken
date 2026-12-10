@@ -143,18 +143,27 @@ func TestNoPrivateDetails(t *testing.T) {
 	})
 }
 
-// TestReadmeSampleOutput keeps the sample output in the README identical to
-// what `pqtoken inspect --sample` prints.
+// TestReadmeSampleOutput keeps the sample outputs in the README identical to
+// what `pqtoken inspect --sample` and `pqtoken inspect --sample -v` print.
 func TestReadmeSampleOutput(t *testing.T) {
 	var out, errb bytes.Buffer
 	if code := cli.Run([]string{"inspect", "--sample"}, strings.NewReader(""), &out, &errb, "test"); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	var verbose bytes.Buffer
+	if code := cli.Run([]string{"inspect", "--sample", "-v"}, strings.NewReader(""), &verbose, &errb, "test"); code != 0 {
 		t.Fatalf("exit %d: %s", code, errb.String())
 	}
 	raw, err := os.ReadFile("README.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), "```\n"+out.String()+"```") {
-		t.Error("README sample output is out of date; regenerate it with: pqtoken inspect --sample")
+	for _, c := range []struct{ name, want, cmd string }{
+		{"default", out.String(), "pqtoken inspect --sample"},
+		{"verbose", verbose.String(), "pqtoken inspect --sample -v"},
+	} {
+		if !strings.Contains(string(raw), "```\n"+c.want+"```") {
+			t.Errorf("README %s sample output is out of date; regenerate it with: %s", c.name, c.cmd)
+		}
 	}
 }
