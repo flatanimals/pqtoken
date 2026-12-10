@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
 ### Changed
 
 - The default text output of `inspect` is now a short report of about 14 lines: one line describing the input, a compact pass/fail table, a verdict generated from the results, and a link to the cited research.
@@ -22,5 +24,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `--json` for machine-readable output and `--fail-on` for CI gates (exit 1 when a chosen limit is exceeded).
 - Cited research notes in [`research/`](research/).
 
-[Unreleased]: https://github.com/flatanimals/pqtoken/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/flatanimals/pqtoken/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/flatanimals/pqtoken/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/flatanimals/pqtoken/releases/tag/v0.1.0
