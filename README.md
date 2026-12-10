@@ -29,6 +29,7 @@ pqtoken inspect - < token.txt                 # a JWT from stdin (preferred)
 pqtoken inspect <jwt>                         # a JWT as an argument
 
 pqtoken inspect --sample --json               # machine-readable output
+pqtoken inspect --sample -v                   # full report with limits and sources
 pqtoken inspect --sample --algs ES256,ML-DSA-44
 pqtoken inspect --sample --cookie-name id_token
 pqtoken inspect --payload claims.json --fail-on cookie,bearer   # CI gate
@@ -40,12 +41,13 @@ pqtoken inspect --payload claims.json --fail-on cookie,bearer   # CI gate
 | `--payload FILE` | Use the claims in a JSON object file. |
 | `--algs LIST` | Comma-separated algorithms, or `all`. Default: `ES256,RS256,ML-DSA-44,ML-DSA-65,ML-DSA-87,SLH-DSA-SHA2-128s`. `Ed25519` (alias `EdDSA`) is also supported. |
 | `--cookie-name NAME` | Cookie name counted in the cookie limits. Default `session`. |
-| `--json` | Print JSON. |
+| `-v`, `--verbose` | Show the full report: signature bytes, measured sizes, limits with sources, and algorithm notes. The default is the short report shown below. |
+| `--json` | Print JSON. Always complete; `-v` does not change it. |
 | `--fail-on LIST` | Exit 1 if any chosen algorithm exceeds one of these limits: `cookie`, `set-cookie`, `bearer`, `url`, `query`, or `any`. Comma-separated or repeated. |
 
 Exit codes: `0` success, `1` a `--fail-on` limit was exceeded, `2` usage or input error.
 
-**What it does with your token.** The input signature is not verified, and the input is never printed back. Output shows lengths and claim names only, never values, because tokens can contain personal data. Keys are generated on every run and are never printed or written. Prefer stdin over an argument so a token stays out of shell history and process lists. For anything sensitive, use `--payload` with a representative claims file instead of a real token.
+**What it does with your token.** The input signature is not verified, and the input is never printed back. The full report (`-v`) and the JSON output show lengths and claim names only, never values, because tokens can contain personal data. Keys are generated on every run and are never printed or written. Prefer stdin over an argument so a token stays out of shell history and process lists. For anything sensitive, use `--payload` with a representative claims file instead of a real token.
 
 **Header handling.** The header is re-encoded with the same parameters in the same order; only `alg` changes. If the input header carries `x5c`, `jwk`, `jku` or `x5u`, the tool says so: those would need post-quantum keys or certificates and make the token far larger ([research §2.3](research/sizes-and-limits.md#23-where-public-keys-and-certificate-chains-travel)).
 
@@ -54,6 +56,30 @@ Exit codes: `0` success, `1` a `--fail-on` limit was exceeded, `2` usage or inpu
 ## Sample output
 
 `pqtoken inspect --sample` (the default cookie name is `session`):
+
+```
+pqtoken: sample ID token, 131-byte payload, ES256 baseline 299 chars
+
+ALG                TOKEN   VS BASE  COOKIE  SET-COOKIE  BEARER  URL   QUERY
+ES256                 299     1.0x  ok      ok          ok      ok    ok
+RS256                 555     1.9x  ok      ok          ok      ok    ok
+ML-DSA-44           3,446    11.5x  ok      ok          ok      ok    ok
+ML-DSA-65           4,631    15.5x  FAIL    ok          ok      ok    FAIL
+ML-DSA-87           6,389    21.4x  FAIL    ok          ok      ok    FAIL
+SLH-DSA-SHA2-128s  10,704    35.8x  FAIL    FAIL        FAIL    FAIL  FAIL
+
+Verdict: Breaks a single cookie and a 4 KB query string from ML-DSA-65 up.
+Breaks a Set-Cookie header, a bearer header, and a full URL from SLH-DSA-SHA2-128s up.
+
+Sources: https://github.com/flatanimals/pqtoken/blob/main/research/sizes-and-limits.md  (run with -v for limits and details)
+```
+
+The first line names the input, its payload size, and the baseline that the `VS BASE` multiples are measured against. The verdict is generated from the table: it says which limits hold for every chosen algorithm and, for each limit that breaks, the first algorithm in the table that breaks it. Limits that first break at the same algorithm are listed together.
+
+Add `-v` or `--verbose` for the full report, with signature bytes, the measured size for each limit, the limit table with sources, and notes on algorithm names:
+
+<details>
+<summary><code>pqtoken inspect --sample -v</code></summary>
 
 ```
 pqtoken: how a JWT grows under post-quantum signatures
@@ -107,6 +133,8 @@ Items the research could not confirm (Safari caps, PQ certificate sizes, CNSA 2.
 Signatures are not urgent the way key exchange is: harvest-now-decrypt-later does
 not apply to them. The practical risk is infrastructure limits breaking during migration.
 ```
+
+</details>
 
 Signature sizes are from FIPS 204 and FIPS 205 and RFC 7518, and are measured here by real signing ([research §1](research/sizes-and-limits.md#1-signature-algorithms), [§2.2](research/sizes-and-limits.md#22-jws-signature-segment-lengths)). The compact token lengths for this sample (299, 555, 3,446, 4,631, 6,389 and 10,704 characters) are the worked example in [research §4.2](research/sizes-and-limits.md#42-compact-lengths), and a test fails if the tool and that table ever disagree ([§4.4](research/sizes-and-limits.md#44-reproduce-the-worked-example)).
 

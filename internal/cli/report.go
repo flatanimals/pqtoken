@@ -175,7 +175,10 @@ func writeJSON(w io.Writer, rep *Report) error {
 	return enc.Encode(rep)
 }
 
-func writeText(w io.Writer, rep *Report) error {
+// writeVerbose prints the full report: the header block, signature bytes and
+// measured sizes, the limit table with sources, algorithm notes, and the
+// "signatures are not urgent" footer.
+func writeVerbose(w io.Writer, rep *Report) error {
 	var sb strings.Builder
 	p := func(format string, a ...any) { fmt.Fprintf(&sb, format+"\n", a...) }
 
@@ -253,19 +256,9 @@ func writeText(w io.Writer, rep *Report) error {
 		p("warning: %s", wmsg)
 	}
 
-	if len(rep.Gate.FailOn) > 0 {
+	if gate := gateLine(rep); gate != "" {
 		p("")
-		if rep.Gate.Passed {
-			p("gate: passed (checked %s)", strings.Join(rep.Gate.FailOn, ", "))
-		} else {
-			var ids []string
-			for _, id := range rep.Gate.FailOn {
-				if a := rep.Gate.Failed[id]; len(a) > 0 {
-					ids = append(ids, fmt.Sprintf("%s (%s)", id, strings.Join(a, ", ")))
-				}
-			}
-			p("gate: FAILED: %s", strings.Join(ids, "; "))
-		}
+		p("%s", gate)
 	}
 	p("")
 	p("Signatures are not urgent the way key exchange is: harvest-now-decrypt-later does")
@@ -279,4 +272,21 @@ func names(n []string) string {
 		return "(none)"
 	}
 	return strings.Join(n, ", ")
+}
+
+// gateLine is the --fail-on result, or "" when --fail-on was not given.
+func gateLine(rep *Report) string {
+	if len(rep.Gate.FailOn) == 0 {
+		return ""
+	}
+	if rep.Gate.Passed {
+		return fmt.Sprintf("gate: passed (checked %s)", strings.Join(rep.Gate.FailOn, ", "))
+	}
+	var ids []string
+	for _, id := range rep.Gate.FailOn {
+		if a := rep.Gate.Failed[id]; len(a) > 0 {
+			ids = append(ids, fmt.Sprintf("%s (%s)", id, strings.Join(a, ", ")))
+		}
+	}
+	return "gate: FAILED: " + strings.Join(ids, "; ")
 }

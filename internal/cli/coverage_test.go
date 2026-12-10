@@ -176,7 +176,7 @@ func TestBaselineES256Failure(t *testing.T) {
 
 func TestTextOutputForJWTInputAndWarnings(t *testing.T) {
 	token := b64(`{"alg":"RS256","x5c":["AAAA"]}`) + "." + b64(`{"sub":"1"}`) + "." + b64("x")
-	code, out, errs := run(t, "", "inspect", token, "--algs", "ES256")
+	code, out, errs := run(t, "", "inspect", token, "-v", "--algs", "ES256")
 	if code != ExitOK {
 		t.Fatalf("exit %d: %s", code, errs)
 	}
@@ -187,7 +187,7 @@ func TestTextOutputForJWTInputAndWarnings(t *testing.T) {
 	}
 
 	noAlg := b64(`{"typ":"JWT"}`) + "." + b64(`{}`) + "." + b64("x")
-	_, out, _ = run(t, "", "inspect", noAlg, "--algs", "RS256")
+	_, out, _ = run(t, "", "inspect", noAlg, "-v", "--algs", "RS256")
 	for _, want := range []string{"alg unknown", "header    typ", "payload   2 bytes; claims: (none)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in\n%s", want, out)
@@ -210,7 +210,7 @@ func TestTextOutputForPayloadFile(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"sub":"x"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs := run(t, "", "inspect", "--payload", path, "--algs", "ES256")
+	code, out, errs := run(t, "", "inspect", "--payload", path, "-v", "--algs", "ES256")
 	if code != ExitOK || !strings.Contains(out, "input     claims from a --payload file, signed with a fresh header") {
 		t.Errorf("exit %d, stderr %q\n%s", code, errs, out)
 	}
