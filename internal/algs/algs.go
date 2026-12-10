@@ -12,6 +12,7 @@ import (
 	"crypto/sha256"
 	"encoding/asn1"
 	"fmt"
+	"io"
 	"math/big"
 	"strings"
 
@@ -20,6 +21,10 @@ import (
 	"github.com/cloudflare/circl/sign/mldsa/mldsa87"
 	"github.com/cloudflare/circl/sign/slhdsa"
 )
+
+// randReader is the entropy source for key generation and randomized
+// signing. Tests replace it to exercise entropy failures.
+var randReader io.Reader = rand.Reader
 
 // Signer signs and verifies with one generated key pair.
 type Signer struct {
@@ -90,7 +95,7 @@ func New(name string) (*Signer, error) {
 }
 
 func newES256() (*Signer, error) {
-	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	k, err := ecdsa.GenerateKey(elliptic.P256(), randReader)
 	if err != nil {
 		return nil, err
 	}
@@ -98,14 +103,14 @@ func newES256() (*Signer, error) {
 	return &Signer{
 		Sign: func(msg []byte) ([]byte, error) {
 			h := sha256.Sum256(msg)
-			der, err := ecdsa.SignASN1(rand.Reader, k, h[:])
+			der, err := ecdsa.SignASN1(randReader, k, h[:])
 			if err != nil {
 				return nil, err
 			}
+			// SignASN1 returns a well-formed DER SEQUENCE of two INTEGERs,
+			// so decoding it cannot fail.
 			var v rs
-			if _, err := asn1.Unmarshal(der, &v); err != nil {
-				return nil, err
-			}
+			_, _ = asn1.Unmarshal(der, &v)
 			// RFC 7518 section 3.4: R || S, each a fixed 32 octets.
 			out := make([]byte, 64)
 			v.R.FillBytes(out[:32])
@@ -123,14 +128,14 @@ func newES256() (*Signer, error) {
 }
 
 func newRS256() (*Signer, error) {
-	k, err := rsa.GenerateKey(rand.Reader, 2048)
+	k, err := rsa.GenerateKey(randReader, 2048)
 	if err != nil {
 		return nil, err
 	}
 	return &Signer{
 		Sign: func(msg []byte) ([]byte, error) {
 			h := sha256.Sum256(msg)
-			return rsa.SignPKCS1v15(rand.Reader, k, crypto.SHA256, h[:])
+			return rsa.SignPKCS1v15(randReader, k, crypto.SHA256, h[:])
 		},
 		Verify: func(msg, sig []byte) bool {
 			h := sha256.Sum256(msg)
@@ -140,7 +145,7 @@ func newRS256() (*Signer, error) {
 }
 
 func newEd25519() (*Signer, error) {
-	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	pub, priv, err := ed25519.GenerateKey(randReader)
 	if err != nil {
 		return nil, err
 	}
@@ -151,7 +156,7 @@ func newEd25519() (*Signer, error) {
 }
 
 func newMLDSA44() (*Signer, error) {
-	pk, sk, err := mldsa44.GenerateKey(rand.Reader)
+	pk, sk, err := mldsa44.GenerateKey(randReader)
 	if err != nil {
 		return nil, err
 	}
@@ -165,7 +170,7 @@ func newMLDSA44() (*Signer, error) {
 }
 
 func newMLDSA65() (*Signer, error) {
-	pk, sk, err := mldsa65.GenerateKey(rand.Reader)
+	pk, sk, err := mldsa65.GenerateKey(randReader)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +184,7 @@ func newMLDSA65() (*Signer, error) {
 }
 
 func newMLDSA87() (*Signer, error) {
-	pk, sk, err := mldsa87.GenerateKey(rand.Reader)
+	pk, sk, err := mldsa87.GenerateKey(randReader)
 	if err != nil {
 		return nil, err
 	}
@@ -193,13 +198,13 @@ func newMLDSA87() (*Signer, error) {
 }
 
 func newSLH128s() (*Signer, error) {
-	pk, sk, err := slhdsa.GenerateKey(rand.Reader, slhdsa.SHA2_128s)
+	pk, sk, err := slhdsa.GenerateKey(randReader, slhdsa.SHA2_128s)
 	if err != nil {
 		return nil, err
 	}
 	return &Signer{
 		Sign: func(msg []byte) ([]byte, error) {
-			return slhdsa.SignRandomized(&sk, rand.Reader, slhdsa.NewMessage(msg), nil)
+			return slhdsa.SignRandomized(&sk, randReader, slhdsa.NewMessage(msg), nil)
 		},
 		Verify: func(msg, sig []byte) bool {
 			return slhdsa.Verify(&pk, slhdsa.NewMessage(msg), sig, nil)

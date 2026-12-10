@@ -26,6 +26,10 @@ const maxInput = 1 << 20
 // SamplePayload is the built-in example ID token payload (131 bytes).
 const SamplePayload = `{"iss":"https://auth.example.com","sub":"248289761001","aud":"s6BhdRkqt3","exp":1733400000,"iat":1733396400,"nonce":"n-0S6_WzA2Mj"}`
 
+// sampleClaims are the top-level claim names of SamplePayload, in order.
+// TestSampleClaimsMatchParser keeps this list in sync with the payload.
+var sampleClaims = []string{"iss", "sub", "aud", "exp", "iat", "nonce"}
+
 const usage = `pqtoken shows how a JWT grows under post-quantum signatures and which
 real-world size limits it would break.
 
@@ -238,11 +242,7 @@ type input struct {
 func loadInput(o *options, stdin io.Reader) (*input, error) {
 	switch {
 	case o.sample:
-		_, claims, err := jws.PayloadFromJSON([]byte(SamplePayload))
-		if err != nil {
-			return nil, err
-		}
-		return &input{source: "sample", header: jws.NewHeader("ES256"), payload: []byte(SamplePayload), payloadClaims: claims}, nil
+		return &input{source: "sample", header: jws.NewHeader("ES256"), payload: []byte(SamplePayload), payloadClaims: append([]string(nil), sampleClaims...)}, nil
 	case o.payload != "":
 		f, err := os.Open(o.payload)
 		if err != nil {

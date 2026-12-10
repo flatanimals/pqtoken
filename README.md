@@ -155,11 +155,19 @@ These are not stated as fact anywhere in this repository. The full list is [rese
 
 ```
 go vet ./...
-go test ./...
+go test -race -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out
 go build -o pqtoken .
 ```
 
 The tests cover the size math against the published reference numbers, limit evaluation, the JSON shape, exit codes, and that links in the README and research resolve to real sections.
+
+Statement coverage is 100%, and CI fails if it drops below that. To check it yourself:
+
+```
+go test -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out | tail -1
+```
 
 ## License
 

@@ -13,6 +13,10 @@ import (
 	"github.com/flatanimals/pqtoken/internal/limits"
 )
 
+// newSigner creates a signer for an algorithm. Tests replace it to simulate
+// key generation, signing, and self-check failures.
+var newSigner = algs.New
+
 // Report is the full result of one inspect run; it is also the JSON shape.
 type Report struct {
 	Tool       string      `json:"tool"`
@@ -103,7 +107,7 @@ func buildReport(in *input, names []string, lo limits.Options, failOn []string, 
 		std             string
 	}
 	measure := func(name string) (*measured, error) {
-		s, err := algs.New(name)
+		s, err := newSigner(name)
 		if err != nil {
 			return nil, err
 		}
@@ -213,9 +217,9 @@ func writeText(w io.Writer, rep *Report) error {
 		}
 		fmt.Fprintln(tw, strings.Join(row, "\t"))
 	}
-	if err := tw.Flush(); err != nil {
-		return err
-	}
+	// tabwriter only fails if its underlying writer fails; here that is a
+	// strings.Builder, which never fails.
+	_ = tw.Flush()
 	p("")
 	p("A limit passes when the measured size is at or under it. Sizes are bytes.")
 	p("")

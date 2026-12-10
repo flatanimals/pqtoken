@@ -20,7 +20,15 @@ jobs:
         with:
           go-version: ${{ matrix.go }}
       - run: go vet ./...
-      - run: go test ./...
+      - run: go test -race -covermode=atomic -coverprofile=coverage.out ./...
+      - name: Require 100% statement coverage
+        run: |
+          go tool cover -func=coverage.out
+          total="$(go tool cover -func=coverage.out | awk '/^total:/ {print $NF}')"
+          if [ "$total" != "100.0%" ]; then
+            echo "::error::statement coverage is $total, want 100.0%"
+            exit 1
+          fi
       - run: go build -o pqtoken .
       - name: Smoke test
         run: ./pqtoken inspect --sample --algs ES256,ML-DSA-44 --fail-on bearer
